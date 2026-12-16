@@ -3176,8 +3176,10 @@ Arahan gaya laporan: ${toneInstruction}`;
                     order_delivered_successfully: 0,
                     order_undelivered: 0,
                     rto_success: 0,
+                    rto_failed: 0,
                     out_for_delivery: 0,
-                    out_for_return: 0
+                    out_for_return: 0,
+                    delivery_failed_first: 0
                 };
                 const perOwner = {};
                 pplOwnerNorms.forEach(name => { perOwner[name] = 0; });
@@ -3206,13 +3208,14 @@ Arahan gaya laporan: ${toneInstruction}`;
                         if (!key) continue;
                         const sta = String(row[colIndex] ?? '').trim().toLowerCase();
                         let relevant = 0;
-                        if (Object.prototype.hasOwnProperty.call(counts, sta)) {
+                        const staIsCounted = Object.prototype.hasOwnProperty.call(counts, sta);
+                        if (staIsCounted || sta === 'return_assigned') {
                             const rem = detectedRemarkColIndex !== -1 ? String(row[detectedRemarkColIndex] ?? '').toLowerCase() : '';
                             const remn = normalizeRemarkText(rem);
                             const pt = detectedProductTypeColIndex !== -1 ? String(row[detectedProductTypeColIndex] ?? '').toLowerCase() : '';
-                            const pplHit = pplOwnerNorms.some(name => rem.includes(name));
+                            const pplHit = staIsCounted && pplOwnerNorms.some(name => rem.includes(name));
                             const agentHit = agentRemarkCodesLC.some(code => rem.includes(code));
-                            const psmHit = psmOwnerNamesNorm.some(name => remn.includes(name)) && !pt.includes('mail');
+                            const psmHit = staIsCounted && psmOwnerNamesNorm.some(name => remn.includes(name)) && !pt.includes('mail');
                             relevant = (pplHit || agentHit || psmHit) ? 1 : 0;
                         }
                         const entry = relevanceByDate.get(key) || { relevant: 0 };
@@ -3289,7 +3292,7 @@ Arahan gaya laporan: ${toneInstruction}`;
                     // MISSORT: Tracking Remark MENGANDUNGI "4352"
                     // DAN Process Status HANYA salah satu daripada dua status ini:
                     // "container_loaded" atau "added_to_container" (padanan tepat).
-                    if (remarkVal.includes('4352') && MISSORT_STATUSES.includes(statusVal)) {
+                    if (isLatestUpdatedRow && remarkVal.includes('4352') && MISSORT_STATUSES.includes(statusVal)) {
                         missortTotal++;
                     }
 
@@ -3337,6 +3340,12 @@ Arahan gaya laporan: ${toneInstruction}`;
                     const isBulkyItem = !isNaN(itemWeight) && itemWeight >= BULKY_MIN_WEIGHT;
                     if ((BULKY_STATUSES.includes(statusVal) || weekendArrival) && isBulkyItem) {
                         bulkyTotal++;
+                    }
+
+                    // (TETAPAN PENGIRAAN) Outsource Agent: status 'return_assigned' turut dikira
+                    if (isLatestUpdatedRow && statusVal === 'return_assigned'
+                        && agentRemarkCodesLC.some(code => remarkVal.includes(code))) {
+                        agentTotal++;
                     }
 
                     if (!Object.prototype.hasOwnProperty.call(counts, statusVal)) continue;
@@ -3431,8 +3440,10 @@ Arahan gaya laporan: ${toneInstruction}`;
                     <div class="flex justify-between"><span>order_delivered_successfully:</span><span class="font-bold">${counts.order_delivered_successfully}</span></div>
                     <div class="flex justify-between"><span>order_undelivered:</span><span class="font-bold">${counts.order_undelivered}</span></div>
                     <div class="flex justify-between"><span>rto_success:</span><span class="font-bold">${counts.rto_success}</span></div>
+                    <div class="flex justify-between"><span>rto_failed:</span><span class="font-bold">${counts.rto_failed}</span></div>
                     <div class="flex justify-between"><span>out_for_delivery:</span><span class="font-bold">${counts.out_for_delivery}</span></div>
                     <div class="flex justify-between"><span>out_for_return:</span><span class="font-bold">${counts.out_for_return}</span></div>
+                    <div class="flex justify-between"><span>delivery_failed_first:</span><span class="font-bold">${counts.delivery_failed_first}</span></div>
                     <div class="mt-1 pt-1 border-t border-blue-200 space-y-0.5">
                         ${pplOwnerNames.map((name, idx) => `<div class="flex justify-between"><span>${pplOwnerLabels[idx]}:</span><span class="font-bold">${(perOwner[pplOwnerNorms[idx]] || 0).toLocaleString('ms-MY')}</span></div>`).join('')}
                     </div>
